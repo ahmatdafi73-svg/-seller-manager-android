@@ -1,156 +1,404 @@
+Docs:       https://doc.termux.com
+Community:  https://community.termux.com
+
+Working with packages:
+ - Search:  pkg search <query>
+ - Install: pkg install <package>
+ - Upgrade: pkg upgrade
+
+Report issues at https://bugs.termux.com
+~/seller-manager $ cd seller-manager
+bash: cd: seller-manager: No such file or directory
+~/seller-manager $ cat index.js
+
+let transaksi = JSON.parse(localStorage.getItem("transaksi")) || [];
+let indexEdit = -1;
+
+const form = document.getElementById("formTransaksi");
+const daftar = document.getElementById("daftarTransaksi");
+const pencarian = document.getElementById("pencarian");
+
+function simpanData() {
+    localStorage.setItem("transaksi", JSON.stringify(transaksi));
+}
+
+function formatTanggal(tanggal) {
+    return new Date(tanggal).toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric"
+    });
+}
+
+function tampilkanTransaksi() {
+    updateDashboard();
+    daftar.innerHTML = "";
+
+    const kataKunci = pencarian.value.toLowerCase().trim();
+
+    const hasil = transaksi
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) =>
+            item.pelanggan.toLowerCase().includes(kataKunci) ||
+            item.produk.toLowerCase().includes(kataKunci)
+        );
+
+    if (hasil.length === 0) {
+        daftar.textContent = transaksi.length === 0
+            ? "Belum ada transaksi."
+            : "Transaksi tidak ditemukan.";
+        return;
+    }
+
+    hasil.forEach(({ item, index }) => {
+        const keuntungan = item.harga - item.modal;
+        const kartu = document.createElement("div");
+
+        kartu.innerHTML = `
+            <h3>${item.produk}</h3>
+            <p>Pelanggan: ${item.pelanggan}</p>
+            <p>Tanggal: ${formatTanggal(item.tanggal)}</p>
+            <p>Harga: Rp${item.harga.toLocaleString("id-ID")}</p>
+            <p>Modal: Rp${item.modal.toLocaleString("id-ID")}</p>
+            <p>Keuntungan: Rp${keuntungan.toLocaleString("id-ID")}</p>
+            <p>Status: ${item.status}</p>
+            <button onclick="editTransaksi(${index})">Edit</button>
+            <button onclick="hapusTransaksi(${index})">Hapus</button>
+            <hr>
+        `;
+
+        daftar.appendChild(kartu);
+    });
+}
+
+form.addEventListener("submit", function(event) {
+    event.preventDefault();
+
+    const data = {
+        pelanggan: document.getElementById("pelanggan").value.trim(),
+        produk: document.getElementById("produk").value.trim(),
+        harga: Number(document.getElementById("harga").value),
+        modal: Number(document.getElementById("modal").value),
+        status: document.getElementById("status").value,
+        tanggal: indexEdit === -1
+            ? new Date().toISOString()
+            : transaksi[indexEdit].tanggal || new Date().toISOString()
+    };
+
+    if (
+        !data.pelanggan ||
+        !data.produk ||
+        data.harga <= 0 ||
+        data.modal < 0
+    ) {
+        alert("Periksa kembali data transaksi!");
+        return;
+    }
+
+    if (indexEdit === -1) {
+        transaksi.push(data);
+        alert("Transaksi berhasil disimpan!");
+    } else {
+        transaksi[indexEdit] = data;
+        indexEdit = -1;
+        alert("Transaksi berhasil diperbarui!");
+    }
+
+    simpanData();
+    form.reset();
+
+    document.querySelector("#formTransaksi button[type='submit']")
+        .textContent = "Simpan Transaksi";
+
+    tampilkanTransaksi();
+});
+
+function editTransaksi(index) {
+    const item = transaksi[index];
+
+    document.getElementById("pelanggan").value = item.pelanggan;
+    document.getElementById("produk").value = item.produk;
+    document.getElementById("harga").value = item.harga;
+    document.getElementById("modal").value = item.modal;
+    document.getElementById("status").value = item.status;
+
+    indexEdit = index;
+
+    document.querySelector("#formTransaksi button[type='submit']")
+        .textContent = "Perbarui Transaksi";
+}
+
+function hapusTransaksi(index) {
+    if (confirm("Yakin ingin menghapus transaksi ini?")) {
+        transaksi.splice(index, 1);
+
+        if (indexEdit === index) {
+            indexEdit = -1;
+            form.reset();
+            document.querySelector("#formTransaksi button[type='submit']")
+                .textContent = "Simpan Transaksi";
+        } else if (indexEdit > index) {
+            indexEdit--;
+        }
+
+        simpanData();
+        tampilkanTransaksi();
+    }
+}
+
+function updateDashboard() {
+    const total = transaksi.length;
+
+    const omzet = transaksi.reduce(
+        (jumlah, item) => jumlah + item.harga, 0
+    );
+
+    const keuntungan = transaksi.reduce(
+        (jumlah, item) => jumlah + (item.harga - item.modal), 0
+    );
+
+    const belumLunas = transaksi.filter(
+        item => item.status === "Belum Lunas"
+    ).length;
+
+    document.getElementById("totalTransaksi").textContent = total;
+    document.getElementById("totalOmzet").textContent =
+        "Rp" + omzet.toLocaleString("id-ID");
+    document.getElementById("totalKeuntungan").textContent =
+        "Rp" + keuntungan.toLocaleString("id-ID");
+    document.getElementById("belumLunas").textContent = belumLunas;
+}
+
+pencarian.addEventListener("input", tampilkanTransaksi);
+
+tampilkanTransaksi();
+
+if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js")
+            .then(() => console.log("Service Worker aktif"))
+            .catch((error) => console.log("Service Worker gagal:", error));
+    });
+}
+~/seller-manager $ cd seller-manager
+bash: cd: seller-manager: No such file or directory
+~/seller-manager $ cat style.css
 * {
-  box-sizing: border-box;
-}
-
-/* Light theme (default). */
-:root {
-  color-scheme: light;
-  --bg: #f7f9f7;
-  --surface: #ffffff;
-  --text: #0a0f0c;
-  --muted: #5a6560;
-  --border: #dfe4e1;
-  --code-bg: #eef2ef;
-  --accent: #2563eb;
-  --accent-text: #ffffff;
-  --shadow: 0 1px 2px rgba(10, 15, 12, 0.06), 0 8px 24px rgba(10, 15, 12, 0.05);
-}
-
-/* Dark theme: only colours change. Toggled by a `dark` class on <html>. */
-html.dark {
-  color-scheme: dark;
-  --bg: #0a0d0c;
-  --surface: #141917;
-  --text: #f2f5f3;
-  --muted: #9aa5a0;
-  --border: #232a27;
-  --code-bg: #1b211e;
-  --accent: #38bdf8;
-  --accent-text: #08131a;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
 }
 
 body {
-  margin: 0;
-  min-height: 100vh;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  transition: background-color 0.18s ease, color 0.18s ease;
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    padding: 20px;
 }
 
-.bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 14px 16px;
+header {
+    background: #17365d;
+    color: white;
+    padding: 25px 20px;
+    border-radius: 15px;
+    margin-bottom: 25px;
 }
 
-.brand {
-  font-weight: 600;
-  letter-spacing: 0.01em;
+header h1 {
+    font-size: 23px;
+    margin-bottom: 8px;
 }
 
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
+header p {
+    color: #dbeafe;
+    font-size: 14px;
 }
 
-.icon-btn:hover {
-  border-color: var(--accent);
+.menu {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
 }
 
-.icon {
-  display: none;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.menu h2 {
+    font-size: 18px;
+    margin-bottom: 18px;
 }
 
-/* Light mode shows the moon (action: go dark), dark mode shows the sun. */
-.moon {
-  display: block;
+.menu button {
+    width: 100%;
+    padding: 16px;
+    margin-bottom: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #e2e8f0;
+    color: #17365d;
+    font-size: 15px;
+    font-weight: bold;
+    text-align: left;
+}
+label {
+    display: block;
+    font-size: 14px;
+    font-weight: bold;
+    margin-bottom: 8px;
+    color: #334155;
 }
 
-html.dark .moon {
-  display: none;
+input,
+select {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 15px;
+    box-sizing: border-box;
 }
 
-html.dark .sun {
-  display: block;
+input:focus,
+select:focus {
+    outline: 2px solid #3b82f6;
+    border-color: #3b82f6;
 }
+
+form button {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 10px;
+    background: #17365d;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+    cursor: pointer;
+}
+/* Penyempurnaan tampilan */
 
 main {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 8px 16px 48px;
+    display: grid;
+    gap: 20px;
 }
 
-.card {
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+.menu {
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
 }
 
-h1 {
-  margin: 0 0 8px;
-  font-size: 20px;
+.menu h2 {
+    color: #1e293b;
+    margin-bottom: 24px;
 }
 
-p {
-  margin: 0 0 8px;
-  line-height: 1.55;
+/* Tombol simpan transaksi */
+.menu form button {
+    background: #17365d;
+    color: white;
+    text-align: center;
+    margin-top: 5px;
+    transition: 0.2s;
 }
 
-.muted {
-  color: var(--muted);
-  font-size: 14px;
+.menu form button:active {
+    background: #244b78;
 }
 
-code {
-  padding: 2px 5px;
-  border-radius: 6px;
-  background: var(--code-bg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+/* Riwayat transaksi */
+#daftarTransaksi {
+    line-height: 1.7;
+    color: #475569;
+    font-size: 14px;
 }
 
-.btn {
-  margin: 8px 0;
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
+body {
+    padding-bottom: 40px;
 }
 
-.btn:hover {
-  filter: brightness(1.06);
+/* DASHBOARD */
+.dashboard .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
 }
 
-.icon-btn:focus-visible,
-.btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.dashboard .stat {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 15px;
+    min-width: 0;
 }
+
+.dashboard .stat p {
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 8px;
+}
+
+.dashboard .stat h3 {
+    font-size: 20px;
+    color: #17365d;
+    overflow-wrap: anywhere;
+}
+
+.dashboard .stat:nth-child(3) h3 {
+    color: #087a55;
+}
+
+.dashboard .stat:nth-child(4) h3 {
+    color: #b45309;
+}
+
+
+/* KARTU RIWAYAT TRANSAKSI */
+
+#daftarTransaksi > div {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 15px;
+}
+
+#daftarTransaksi h3 {
+    color: #17365d;
+    font-size: 17px;
+    margin-bottom: 12px;
+}
+
+#daftarTransaksi p {
+    font-size: 14px;
+    margin-bottom: 8px;
+    color: #475569;
+}
+
+#daftarTransaksi button {
+    width: auto;
+    padding: 10px 18px;
+    margin-top: 10px;
+    margin-right: 8px;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    text-align: center;
+}
+
+#daftarTransaksi button:first-of-type {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+#daftarTransaksi button:last-of-type {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+#daftarTransaksi hr {
+    display: none;
+}
+
+~/seller-manager $
